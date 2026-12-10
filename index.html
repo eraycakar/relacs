@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RELACS: Counterfactual Reward Learning for Autonomous Driving</title>
+<meta name="description" content="RELACS scores driving behavior directly from video. It is trained on COCA, a dataset of counterfactual driving scenarios in CARLA, and generalizes to real-world crash videos and data curation. ACCV 2026.">
+<meta property="og:title" content="RELACS: Counterfactual Reward Learning for Autonomous Driving">
+<meta property="og:description" content="A reward model that scores driving behavior from video, trained on counterfactual driving scenarios. ACCV 2026.">
+<meta property="og:image" content="static/images/coca.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%231f6feb%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-family=%27Arial%27 font-weight=%27700%27 font-size=%2716%27 fill=%27white%27 text-anchor=%27middle%27%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="venue">ACCV 2026</p>
+    <h1><span class="name">RELACS</span><span class="sub">Counterfactual Reward Learning for Autonomous Driving</span></h1>
+    <p class="authors">
+      <span>Eray Çakar<sup>1,2</sup></span>
+      <span>Shadi Hamdan<sup>1,2</sup></span>
+      <span>Jiazhi Yang<sup>4</sup></span>
+      <span>Tianyu Li<sup>3</sup></span>
+      <span>Hongyang Li<sup>3</sup></span>
+      <span>Fatma Güney<sup>1,2</sup></span>
+    </p>
+    <p class="affils">
+      <span><sup>1</sup>Koç University</span>
+      <span><sup>2</sup>KUIS AI Center</span>
+      <span><sup>3</sup>The University of Hong Kong</span>
+      <span><sup>4</sup>The Chinese University of Hong Kong</span>
+    </p>
+    <nav class="links" aria-label="Project links">
+      <a class="btn" href="https://arxiv.org/abs/2612.10382">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 2v6h6M9 13h8M9 17h8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Paper</a>
+      <a class="btn" href="https://github.com/eraycakar/relacs">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Code</a>
+      <a class="btn" href="https://huggingface.co/datasets/relacsdataset/COCA">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>COCA Dataset</a>
+      <a class="btn" href="https://huggingface.co/eraycakar/RELACS">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Checkpoint</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="wrap" id="teaser">
+  <p class="tldr"><strong>TL;DR</strong> RELACS scores driving quality directly from video, without privileged information or future prediction. It is trained on COCA, a dataset where several counterfactual rollouts, from expert driving to collisions, branch from the same initial state.</p>
+  <div class="fig-row two">
+    <figure class="paper-fig"><img src="static/images/teaser_a.jpg" alt="Likelihood-based reward scoring a safe turn lower than a crash" loading="lazy"><figcaption><b>(a) Likelihood-based</b></figcaption></figure>
+    <figure class="paper-fig"><img src="static/images/teaser_b.jpg" alt="RELACS scoring the safe turn higher than the crash" loading="lazy"><figcaption><b>(b) RELACS</b></figcaption></figure>
+  </div>
+  <p class="caption">Reward functions based on the predictions of a video model can score uncertain but safe scenarios, such as a turn, lower than unsafe ones, such as crashes. RELACS is a dedicated reward model, independent of future prediction, that penalizes actual risk.</p>
+</section>
+
+<section class="wrap" id="abstract">
+  <h2>Abstract</h2>
+  <p>Assessing the quality of driving behavior is a key capability for autonomous driving. Existing methods are typically designed in simulation and rely on privileged information, making them inapplicable to real-world driving videos. Recent work infers rewards from videos as a byproduct of video prediction, but such models often conflate inherent uncertainty with undesirable behavior. To ensure robustness across a wide range of driving behaviors, from expert maneuvers to traffic violations and collisions, we construct Counterfactual CARLA (COCA), a dataset of counterfactual driving scenarios in CARLA. Using COCA, we train a reward prediction model (RELACS) that scores driving behavior directly from visual observations without relying on privileged information or future prediction. Despite being trained on synthetic data, RELACS generalizes well to real-world driving scenarios and proves practically useful for data curation by effectively identifying high-quality subsets that preserve downstream driving performance.</p>
+</section>
+
+<section class="band" id="coca">
+  <div class="wrap">
+    <h2>COCA: Counterfactual CARLA</h2>
+    <p>Each COCA scenario starts from a fixed initial state, from which five rollouts are generated: one by the privileged expert PDM-Lite and four with predefined interventions (going left, going right, going forward with full throttle, and disabling the brakes) applied at the critical moment of the scenario. The resulting rollouts span the full range of driving quality, from successful expert navigation to collisions, off-road driving and traffic violations.</p>
+    <ul class="stats">
+      <li><b>10,367</b><span>training clips</span></li>
+      <li><b>36</b><span>scenario types</span></li>
+      <li><b>50</b><span>routes per type</span></li>
+      <li><b>24&ndash;120</b><span>frames per clip at 4 FPS</span></li>
+    </ul>
+    <figure class="paper-fig wide"><img src="static/images/coca.jpg" alt="COCA overview: a shared initial state branching into expert and intervention rollouts" loading="lazy"></figure>
+    <p class="caption">From a shared initial state, such as overtaking a parked vehicle (top left), we generate a fixed set of rollouts (right). In addition to the expert, we force four predefined interventions (bottom left).</p>
+
+    <h3>Counterfactual rollouts from the training set</h3>
+    <p>All five rollouts of COCA training scenarios, played on a shared clock. Labels are the ground truth from CARLA: the infractions in each rollout, marked on its timeline, and the final infraction penalty, which starts at 1.0 and drops with every infraction.</p>
+    <ul class="legend" aria-label="Rollout types">
+      <li><span class="sw" style="--c:var(--r0)"></span><b>Expert</b> PDM-Lite, a privileged rule-based planner</li>
+      <li><span class="sw" style="--c:var(--r1)"></span><b>Go straight</b> full throttle, no steering</li>
+      <li><span class="sw" style="--c:var(--r2)"></span><b>Go right</b> fixed right steer, moderate throttle</li>
+      <li><span class="sw" style="--c:var(--r3)"></span><b>Go left</b> fixed left steer, moderate throttle</li>
+      <li><span class="sw" style="--c:var(--r4)"></span><b>No brake</b> expert steering, full throttle, brakes disabled</li>
+    </ul>
+    <div class="tabs" role="tablist" id="train-tabs"></div>
+    <div class="player" id="train-player">
+      <button type="button" class="pbtn" id="tp-play" aria-label="Pause">Pause</button>
+      <button type="button" class="pbtn icon" id="tp-back" aria-label="Back one frame" title="Back one frame">&#9664;</button>
+      <button type="button" class="pbtn icon" id="tp-fwd" aria-label="Forward one frame" title="Forward one frame">&#9654;</button>
+      <input type="range" id="tp-seek" min="0" max="10" step="0.25" value="0" aria-label="Time">
+      <span class="ptime" id="tp-time">0.0 s</span>
+      <div class="speed" role="group" aria-label="Playback speed">
+        <button type="button" class="pbtn" data-rate="1" aria-pressed="true">1&times;</button>
+        <button type="button" class="pbtn" data-rate="2" aria-pressed="false">2&times;</button>
+      </div>
+    </div>
+    <div class="rollouts" id="train-grid"></div>
+    <p class="note">4 FPS, as recorded. Click a timeline to jump to that moment; markers show when infractions happen.</p>
+  </div>
+</section>
+
+<section class="wrap" id="method">
+  <h2>Method</h2>
+  <div class="fig-row two">
+    <figure class="paper-fig"><img src="static/images/method_a.png" alt="Reward model: video encoder followed by a causal transformer and reward heads" loading="lazy"><figcaption><b>(a) Reward prediction</b></figcaption></figure>
+    <figure class="paper-fig"><img src="static/images/method_b.png" alt="Data curation: the reward model filters a behavior cloning dataset" loading="lazy"><figcaption><b>(b) Data curation</b></figcaption></figure>
+  </div>
+  <p><b>Reward model.</b> A video segment of 16 frames (4 seconds) is encoded with the Cosmos causal video tokenizer into a 2&times;16&times;32 grid of latent tokens. The 1,024 tokens are processed causally by a lightweight transformer decoder, and MLP heads on the last token predict driving-related quantities in [0, 1].</p>
+  <p><b>Reward specification.</b> The reward builds on CARLA's Driving Score, the product of route completion and infraction penalty (IP). Since the states that lead to an infraction matter as much as the infraction itself, we define a <em>state value</em> (SV) that accounts for the penalties incurred in the following segments over a horizon <i>H</i>:</p>
+  <div class="eq" id="eq-sv" data-tex="r_t^{(\mathrm{SV})} = \frac{1}{H}\sum_{t'=t}^{t+H}\;\prod_{k=0}^{t'-t} r_{t+k}^{(\mathrm{IP})}">r<sub>t</sub><sup>(SV)</sup> = (1/H) &Sigma;<sub>t'=t</sub><sup>t+H</sup> &Pi;<sub>k=0</sub><sup>t'&minus;t</sup> r<sub>t+k</sub><sup>(IP)</sup></div>
+  <p>The state value is the reward at inference time. Distance covered (route completion times route length) is predicted as an auxiliary, map-free progress signal, and infraction types are predicted as sub-tasks for explainability.</p>
+  <p><b>Data curation.</b> RELACS scores every segment of a behavior cloning dataset, and only the top-scoring fraction is kept for policy training.</p>
+</section>
+
+<section class="band" id="realworld">
+  <div class="wrap">
+    <h2>Zero-shot ranking of real-world driving</h2>
+    <p>We evaluate RELACS, trained only on COCA, on in-the-wild dashcam videos from MM-AU and Nexar. From each video we extract an expert segment before the abnormal event and a suboptimal segment around the accident, and measure whether the model scores the expert segment higher. RELACS outperforms a likelihood-based world model (Vista) and a vision-language model (InternVL) on both datasets.</p>
+
+    <div class="table-wrap">
+    <table>
+      <caption>Zero-shot real-world evaluation. &rho; and &tau;: rank correlation with the expert &gt; suboptimal ordering; &Delta;r: mean gap between standardized expert and suboptimal rewards.</caption>
+      <thead>
+        <tr><th rowspan="2">Method</th><th colspan="3">Nexar</th><th colspan="3">MM-AU</th></tr>
+        <tr><th>&rho; &uarr;</th><th>&tau; &uarr;</th><th>&Delta;r &uarr;</th><th>&rho; &uarr;</th><th>&tau; &uarr;</th><th>&Delta;r &uarr;</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Vista</td><td>0.09</td><td>0.08</td><td>0.17</td><td>0.12</td><td>0.10</td><td>0.23</td></tr>
+        <tr><td>InternVL-2.5-8B</td><td>0.15</td><td>0.14</td><td>0.21</td><td>0.38</td><td><b>0.35</b></td><td>0.73</td></tr>
+        <tr class="ours"><td>RELACS (ours)</td><td><b>0.33</b></td><td><b>0.27</b></td><td><b>0.51</b></td><td><b>0.43</b></td><td><b>0.35</b></td><td><b>0.76</b></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>RELACS has 50M parameters and takes 0.07 seconds per clip, compared with 0.61 seconds for InternVL.</p>
+
+    <h3>Examples</h3>
+    <p>Expert and accident segments from the same video, with the state value predicted by RELACS (higher is better).</p>
+    <div class="tabs" role="tablist" id="rw-tabs"></div>
+    <div class="pairs" id="rw-grid"></div>
+
+    <h3>Inherent uncertainty vs. actual risk</h3>
+    <p>Likelihood-based rewards penalize uncertain environments rather than risky behavior. On MM-AU, Vista scores suboptimal clips in low-uncertainty roads (arterials, curves) higher than expert clips in high-uncertainty ones (intersections, T-junctions). RELACS keeps a clear margin between safe and unsafe behavior on every road type.</p>
+    <div class="fig-row unc">
+      <figure class="paper-fig"><img src="static/images/uncertainty_Vista.png" alt="Mean standardized reward of Vista per road type" loading="lazy"><figcaption><b>(a) Vista</b> (likelihood-based)</figcaption></figure>
+      <figure class="paper-fig"><img src="static/images/uncertainty_RELACS.png" alt="Mean standardized reward of RELACS per road type" loading="lazy"><figcaption><b>(b) RELACS</b></figcaption></figure>
+    </div>
+
+  </div>
+</section>
+
+<section class="wrap" id="coca-test">
+  <h2>Results on the COCA test set</h2>
+  <p>On the held-out COCA test set, RELACS ranks clips by their ground-truth state value far better than the baselines, including a traditional reward that uses privileged map and bounding-box information from the simulator.</p>
+  <div class="table-wrap">
+  <table class="narrow">
+    <caption>Rank correlation between predicted rewards and ground-truth state value intervals on COCA test.</caption>
+    <thead><tr><th>Method</th><th>&rho; &uarr;</th><th>&tau; &uarr;</th></tr></thead>
+    <tbody>
+      <tr><td>Vista</td><td>0.08</td><td>0.05</td></tr>
+      <tr><td>InternVL-2.5-8B</td><td>0.05</td><td>0.04</td></tr>
+      <tr><td>Traditional (privileged)</td><td>0.41</td><td>0.31</td></tr>
+      <tr class="ours"><td>RELACS (ours)</td><td><b>0.80</b></td><td><b>0.62</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3>Examples</h3>
+  <p>Test clips with the ground truth from CARLA and the predictions of the released checkpoint (<code>predict.py</code> with the default protocol): state value, distance covered and infraction types.</p>
+  <div class="tests" id="test-grid"></div>
+</section>
+
+<section class="band" id="curation">
+  <div class="wrap">
+  <h2>Data curation with RELACS</h2>
+  <p>We score every segment of the TransFuser++ training data with RELACS and keep the top &alpha; fraction, for &alpha; from 10% to 100%. Policies trained on each subset are evaluated on Bench2Drive. For both TransFuser++ and the diffusion policy BridgeDrive, RELACS-curated subsets beat random and InternVL-based filtering in the low-data regime, and the best driving score is reached with only <b>half of the data</b>, above training on the full dataset.</p>
+  <div class="fig-row three">
+    <figure class="paper-fig"><img src="static/images/data_filtering_TFpp.png" alt="Driving score of TransFuser++ against data retention ratio" loading="lazy"><figcaption><b>(a) TransFuser++</b></figcaption></figure>
+    <figure class="paper-fig"><img src="static/images/data_filtering_BridgeDrive.png" alt="Driving score of BridgeDrive against data retention ratio" loading="lazy"><figcaption><b>(b) BridgeDrive</b></figcaption></figure>
+    <figure class="paper-fig"><img src="static/images/filtering_analysis.png" alt="Speed and steering distributions of the top and bottom halves of the data" loading="lazy"><figcaption><b>(c) Filtered vs. full data</b></figcaption></figure>
+  </div>
+  <p class="caption">The half of the data kept by RELACS has about 29% lower mean speed and 12% lower steering magnitude than the discarded half: filtering removes the more aggressive tail of the demonstrations.</p>
+  </div>
+</section>
+
+<section id="ablations">
+  <div class="wrap">
+    <h2>Ablations</h2>
+    <p>&Delta;r on real-world data for models trained with fewer iterations on a smaller subset. Without counterfactuals, the reward model cannot recognize suboptimal behavior; a video tokenizer beats a per-frame image encoder; and a horizon of <i>H</i>&nbsp;=&nbsp;2 works best for the state value.</p>
+    <div class="ablations">
+      <div class="table-wrap"><table>
+        <caption>Training data</caption>
+        <thead><tr><th>Data</th><th>Nexar</th><th>MM-AU</th></tr></thead>
+        <tbody><tr><td>Expert-only</td><td>0.21</td><td>0.21</td></tr><tr class="ours"><td>COCA</td><td><b>0.39</b></td><td><b>0.57</b></td></tr></tbody>
+      </table></div>
+      <div class="table-wrap"><table>
+        <caption>Visual encoder</caption>
+        <thead><tr><th>Encoder</th><th>Nexar</th><th>MM-AU</th></tr></thead>
+        <tbody><tr><td>DINOv2</td><td>0.29</td><td>0.50</td></tr><tr class="ours"><td>Cosmos</td><td><b>0.39</b></td><td><b>0.57</b></td></tr></tbody>
+      </table></div>
+      <div class="table-wrap"><table>
+        <caption>Horizon <i>H</i></caption>
+        <thead><tr><th><i>H</i></th><th>Nexar</th><th>MM-AU</th></tr></thead>
+        <tbody><tr><td>1</td><td>0.29</td><td>0.44</td></tr><tr class="ours"><td>2</td><td><b>0.39</b></td><td><b>0.57</b></td></tr><tr><td>3</td><td>0.38</td><td>0.55</td></tr></tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="bibtex">
+  <div class="wrap">
+  <h2>Citation</h2>
+  <div class="bib">
+    <button type="button" class="copy" id="copy-bib">Copy</button>
+<pre id="bib-text">@inproceedings{cakar2026counterfactual,
+  title     = {Counterfactual Reward Learning for Autonomous Driving},
+  author    = {{\c{C}}akar, Eray and Hamdan, Shadi and Yang, Jiazhi and Li, Tianyu and Li, Hongyang and G{\"u}ney, Fatma},
+  booktitle = {Asian Conference on Computer Vision (ACCV)},
+  year      = {2026},
+  url       = {https://arxiv.org/abs/2612.10382}
+}</pre>
+  </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Real-world clips are from <a href="https://huggingface.co/datasets/JeffreyChou/MM-AU">MM-AU</a> and the <a href="https://www.kaggle.com/competitions/nexar-collision-prediction">Nexar Dashcam Collision Prediction</a> dataset; simulated clips are from <a href="https://huggingface.co/datasets/relacsdataset/COCA">COCA</a>, rendered with <a href="https://carla.org">CARLA</a>.</p>
+  </div>
+</footer>
+
+<script src="static/main.js"></script>
+</body>
+</html>
