@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+pretrained_ckpts/
+checkpoints/
+data/
+*.pth
+predictions*.json
+metrics*.json
